@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>单雄信拜寿</title>
+<meta name="claude:search" content="以《隋唐英雄传》故事改编的 3D 剧情游戏。玩家扮演单雄信，发令箭邀好汉、赶山东官道、劝架义桑村、为秦母拜寿，带旁白、对话、配乐和音效。">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Serif+SC:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1d2b36;--red:#a3312a;--gold:#d9a94a;--paper:#efe6d2}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);font-family:'Noto Serif SC',serif;color:var(--paper)}
+canvas{display:block;touch-action:none}
+#top{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;display:flex;gap:8px;justify-content:space-between;padding:10px;align-items:flex-start;pointer-events:none}
+#goal{background:#1d2b36d9;border-left:4px solid var(--gold);padding:6px 12px;font-size:14px}
+button{font:inherit;background:var(--red);color:var(--paper);border:1px solid var(--gold);border-radius:4px;padding:8px 12px;cursor:pointer;pointer-events:auto}
+#box{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:min(720px,100% - 20px);box-sizing:border-box;margin-bottom:calc(env(safe-area-inset-bottom,0px) + 10px);background:var(--paper);color:var(--ink);border:3px double var(--red);padding:14px 18px;line-height:1.8;display:none;max-height:55%;overflow:auto;cursor:pointer}
+#who{font:22px 'Ma Shan Zheng',cursive;color:var(--red)}
+#opts button{display:block;width:100%;margin-top:8px;text-align:left}
+#card{position:fixed;inset:0;background:#1d2b36f2;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px}
+#card h1{font:clamp(40px,11vw,76px) 'Ma Shan Zheng',cursive;color:var(--gold);margin:0 0 12px}
+#card p{max-width:30em;line-height:2;white-space:pre-line}
+</style></head><body>
+<div id="top"><div id="goal"></div><div><button id="go">前往</button> <button id="snd">声音开</button> <button id="voice">配音开</button></div></div>
+<div id="box"><div id="who"></div><div id="txt"></div><div id="opts"></div></div>
+<div id="card"><h1>单雄信拜寿</h1><p id="cp">九月秋深，二贤庄上。
+你是单雄信，要邀齐四方好汉，赶在九月二十三日，为秦叔宝老母贺六旬大寿。
+点地面行走（电脑也可用方向键），走近头顶金环的人交谈。点对话框继续。</p><button id="start">启程</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=i=>document.getElementById(i),T=THREE,R=Math.random;
+const ren=new T.WebGLRenderer({antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.shadowMap.enabled=true;document.body.prepend(ren.domElement);
+const cam=new T.PerspectiveCamera(45,1,.1,300);
+function size(){ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',size);size();
+let scene,hero,npcs,leaves,dest=null,shake=0,ch=0,step=0,yi=0,talking=true,riding=false;
+function mesh(g,c,x=0,y=0,z=0,p=scene){const m=new T.Mesh(g,new T.MeshLambertMaterial({color:c}));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;p.add(m);return m}
+const box=(w,h,d,c,x,y,z,p)=>mesh(new T.BoxGeometry(w,h,d),c,x,y,z,p);
+const cyl=(a,b,h,c,x,y,z,p,n=14)=>mesh(new T.CylinderGeometry(a,b,h,n),c,x,y,z,p);
+const ball=(r,c,x,y,z,p)=>mesh(new T.SphereGeometry(r,16,12),c,x,y,z,p);
+function man(o){const g=new T.Group(),s=o.skin||0xe8b890,h=o.hat||0x222222;
+ for(const d of[-.18,.18])box(.24,.5,.34,0x222222,d,.25,0,g);
+ cyl(.3,.55,1.05,o.robe,0,.95,0,g);cyl(.42,.34,.55,o.robe,0,1.7,0,g);
+ cyl(.41,.41,.14,0xd9a94a,0,1.42,0,g);box(.18,.8,.06,o.trim||0xefe6d2,0,.98,.48,g);
+ for(const d of[-1,1]){cyl(.11,.24,.85,o.robe,d*.52,1.52,0,g).rotation.z=d*.35;ball(.11,s,d*.68,1.08,0,g)}
+ ball(.33,s,0,2.23,0,g);
+ for(const d of[-.12,.12]){ball(.045,0x111111,d,2.28,.3,g);box(.17,.04,.04,0x111111,d,2.37,.3,g).rotation.z=d>0?.25:-.25}
+ if(o.beard!=null)mesh(new T.ConeGeometry(.22,.55,10),o.beard,0,1.87,.27,g).rotation.x=Math.PI+.15;
+ if(o.lady){ball(.36,0xbbbbbb,0,2.34,-.06,g);ball(.17,0xbbbbbb,0,2.72,-.06,g);cyl(.03,.03,.5,0xd9a94a,0,2.72,-.06,g).rotation.z=1.57;cyl(.04,.04,2,0x6b4423,.75,1,.15,g)}
+ else{cyl(.27,.35,.24,h,0,2.54,0,g);ball(.13,h,0,2.73,0,g);box(1,.06,.1,h,0,2.5,-.15,g)}
+ if(o.axe){cyl(.05,.05,1.7,0x6b4423,.78,1.4,0,g);box(.5,.5,.09,0x99a4ad,.98,2.05,0,g)}
+ if(o.spear){cyl(.04,.04,3.2,0x8a2b20,.75,1.6,0,g);mesh(new T.ConeGeometry(.12,.45,8),0xcfd8dc,.75,3.4,0,g)}
+ if(o.big)g.scale.setScalar(1.15);return g}
+function horse(c){const g=new T.Group();ball(.6,c,0,1.2,0,g).scale.set(.8,.85,1.6);
+ for(const x of[-.28,.28])for(const z of[-.6,.6])cyl(.12,.08,1,c,x,.5,z,g);
+ cyl(.18,.3,.9,c,0,1.75,.9,g).rotation.x=.6;box(.34,.38,.7,c,0,2.15,1.3,g);box(.1,.7,.5,0x1a120c,0,1.9,.75,g).rotation.x=.6;box(.8,.12,.7,0xa3312a,0,1.72,0,g);return g}
+function hall(x,z,w){box(w+1,.4,5,0x8d877b,x,.2,z);box(w-.6,3,3,0xd8c7a5,x,1.9,z-.7);box(1.6,2.3,.1,0x5a1f18,x,1.55,z+.85);
+ for(let i=0;i<4;i++)cyl(.18,.18,3,0x9c2b22,x-w/2+.3+i*(w-.6)/3,1.9,z+1.7);
+ for(const[r,y]of[[.78,4.1],[.5,5.3]]){const m=cyl(r*w*.28,r*w,1.3,0x2f4a55,x,y,z,scene,4);m.geometry.rotateY(Math.PI/4);m.geometry.scale(1,1,.55);box(r*w*.6,.2,.25,0xd9a94a,x,y+.72,z)}
+ for(const d of[-1.7,1.7]){ball(.34,0xe0472f,x+d,2.8,z+1.9).material.emissive.set(0x7a1500);cyl(.12,.12,.12,0xd9a94a,x+d,2.4,z+1.9)}}
+function tree(x,z,c){cyl(.15,.25,1.8,0x5a3b25,x,.9,z);for(let i=0;i<4;i++)ball(.6+R()*.4,c,x+R()-.5,2.1+R(),z+R()-.5)}
+function table(x,z){cyl(.9,.9,.12,0x6b4423,x,1,z);cyl(.15,.3,1,0x4a2e1a,x,.5,z);for(let i=0;i<5;i++)cyl(.14,.1,.18,0xefe6d2,x+Math.cos(i*1.26)*.55,1.15,z+Math.sin(i*1.26)*.55)}
+const P={wang:{robe:0x2f6f8f,beard:0x222222,spear:1},li:{robe:0x6a4c93,hat:0x3b2b55},cheng:{robe:0x2e5e3a,skin:0x9fb0a0,beard:0x8a3b12,axe:1,big:1},chai:{robe:0xb8860b,trim:0xa3312a,hat:0xd9a94a},jia:{robe:0x55606b,beard:0x444444},mu:{robe:0x8b1e3f,lady:1},qin:{robe:0xb5872e,skin:0xd9a066,beard:0x222222,big:1},wei:{robe:0x3d4f7c,beard:0x222222}};
+const C=[
+{name:'二贤庄',intro:'',sky:0x9fc3d6,ground:0xb59a6a,build(){hall(0,-7,9);for(const x of[-9,9])for(const z of[-8,-2,4])tree(x,z,0xd99a2b);table(-4,-1)},
+ npcs:[['王伯当','wang',-3,0],['李玄邃','li',4,-1]],steps:[
+ {at:0,l:['旁白|时值九月，单雄信正督促庄客秋收，忽报王、李二位爷到。','王伯当|单二哥！九月二十三日，是叔宝令堂六旬整寿。小弟特来邀兄同往山东。','单雄信|此事最好！只是我的朋友多，单邀我一个去，旁人岂不怪我？']},
+ {at:1,l:['李玄邃|小弟有个愚见：兄何不邀几位相知同去？'],q:'如何知会四方好汉？',o:[['取两枝令箭，差人分头去请',1,'单雄信|见此令箭，如见我面。九月十五，二贤庄会齐！'],['挨家传帖，慢慢相请',0,'王伯当|路有远近，往返耽搁，只怕误了寿期。还是发令箭吧。']]},
+ {l:['!gong','旁白|两骑快马绝尘而去。不数日，北路好汉云集二贤庄。次日绝早，宾主八人押着寿礼，奔山东而来。']}]},
+{name:'山东官道',intro:'金风送爽，树叶飘黄，众豪杰策马东行。',sky:0xe7c99a,ground:0x9c8a55,ride:1,build(){box(5,.05,80,0xc2a878,0,.03,-10);for(let z=-25;z<10;z+=4)for(const x of[-6,7])tree(x+R()*2,z,R()>.5?0xc75b22:0xe0a92e);for(let i=-3;i<4;i++)mesh(new T.ConeGeometry(8,7+R()*6,5),0x5d7480,i*12,3,-42)},
+ npcs:[['王伯当','wang',3,3],['程咬金','cheng',-1,-9],['柴嗣昌','chai',2,-8]],steps:[
+ {at:0,l:['!fight','旁白|前方尘头乱起：有绿林好汉拦路！金国俊、童佩之上前，竟败下阵来。'],q:'派谁去看个究竟？',o:[['请伯当走一遭，他懂江湖话',1,'王伯当|小弟不敢辞劳！'],['催马亲自冲杀',0,'王伯当|二哥且住！自家人动手，伤了江湖义气。让小弟去。']]},
+ {at:1,l:['程咬金|呔！留下买路钱来！','王伯当|朋友慢来，你我都是道中。','程咬金|俺又不吃素，什么道中！看斧！','!crash','旁白|伯当枪似银龙出海，刺到咽喉处却收了回来。']},
+ {at:2,l:['柴嗣昌|原来是单员外！我正要去给叔宝送银子。','旁白|尤俊达上前相认：那莽汉是他好友程知节，也要往齐州去。','单雄信|哈哈！不打不相识，一同走！']}]},
+{name:'义桑村酒楼',intro:'离齐州四十里，夕阳西下，众人在义桑村投店饮酒。',sky:0x18233f,ground:0x4d4436,night:1,build(){hall(0,-8,10);table(-3,-1);table(3,-2);for(const x of[-9,9])for(const z of[-6,0,5])tree(x,z,0x3f5e3a);ball(1.2,0xfff1c4,-10,11,-25).material.emissive.set(0xaa9955)},
+ npcs:[['程咬金','cheng',-2,0],['尉迟北','wei',2,0]],steps:[
+ {at:0,l:['程咬金|今日结交天下好汉，俺快活！','!crash','旁白|他一脚蹬下，杨柳木楼板折了一块，灰尘落了楼下客人一桌。','尉迟北|上面是什么畜生！蹄子乱捣！','!fight','旁白|程咬金纵身跳下，两条好汉扭打起来。'],q:'单二哥，怎么办？',o:[['听口音像幽州人，先请张公谨认一认',1,'张公谨|是尉迟昆玉！都是自家兄弟。'],['喝一声“都下去打”',0,'张公谨|二哥息怒！是我乡里口音，原来是尉迟兄弟。']]},
+ {at:1,l:['尉迟北|得罪得罪！我兄弟奉罗府之命，也去拜寿。','!gong','旁白|换了衣裳，重排酒席，众好汉掌灯痛饮。五鼓起身，直奔齐州。']}]},
+{name:'齐州拜寿',intro:'到得齐州，贾润甫在大街迎住。',sky:0xf0b9a0,ground:0xa89878,build(){hall(0,-7,11);table(-6,0);table(6,0);box(2,.05,13,0xa3312a,0,.04,1);for(const x of[-10,10])for(const z of[-7,-1,5])tree(x,z,0xd99a2b)},
+ npcs:[['贾润甫','jia',-3,3],['秦叔宝','qin',2,-1],['秦老夫人','mu',0,-4]],steps:[
+ {at:0,l:['贾润甫|单二哥！众位一路辛苦，下马饭已备好。','单雄信|可好今日就请叔宝过来相会？','旁白|润甫知道叔宝正为响马一案受官府追比，只含糊应下。']},
+ {at:1,l:['旁白|（以下为改编）叔宝带着杖伤赶来，强作笑颜。','秦叔宝|单二哥！小弟何德何能，劳兄长千里而来。'],q:'见叔宝步履艰难，你说——',o:[['“兄弟的难处，便是我的难处。”',1,'秦叔宝|有二哥这句话，叔宝死也值了。'],['“怎么这般走路？当众说来！”',0,'秦叔宝|些小公事……改日细说。']]},
+ {at:2,l:['秦老夫人|远客临门，老身有失迎迓。'],q:'如何献上寿礼？',o:[['众兄弟合备厚礼，一齐叩拜',1,'秦老夫人|我儿有这般朋友，老身胜过活一百岁！'],['先报自家礼单，拔个头筹',0,'秦老夫人|都是我儿的好朋友，不分厚薄才好。']]},
+ {l:['!gong','!cheer','单雄信|愿老伯母福如东海，寿比南山！','旁白|纵联胶漆似陈雷，北堂齐进万年杯。']}]}];
+let ac,mute=false,speak=true,tempo=0,beat=0;
+function tone(f,d,v=.1,type='triangle',at=0){if(!ac||mute)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+at;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}
+function noise(d,v,f){if(!ac||mute)return;const b=ac.createBuffer(1,ac.sampleRate*d,ac.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=(R()*2-1)*(1-i/a.length);const s=ac.createBufferSource(),l=ac.createBiquadFilter(),g=ac.createGain();s.buffer=b;l.frequency.value=f;g.gain.value=v;s.connect(l).connect(g).connect(ac.destination);s.start()}
+const N=[294,330,370,440,494,587,659,740],tune=[0,2,3,4,3,2,3,-1,5,4,3,2,0,1,2,-1,3,4,5,7,6,5,4,-1,3,2,4,3,2,1,0,-1];
+function music(){const n=tune[beat%32];if(n>=0){tone(N[n],1.1,.09);tone(N[n]*2,.4,.025,'sine')}if(beat%4==0)tone(147,1.6,.08,'sine');if(tempo){noise(.15,.4,200);if(beat%2)noise(.05,.2,3000)}beat++;setTimeout(music,tempo?210:420)}
+const fx={gong(){[110,147,221,333].forEach(f=>tone(f,3,.12,'sine'))},crash(){noise(.7,.9,600);tone(70,.5,.3,'square');shake=.6},fight(){tempo=1;for(let i=0;i<4;i++)tone(1800+R()*900,.12,.06,'square',i*.17)},cheer(){for(let i=0;i<14;i++)tone(N[i%8]*2,.3,.05,'triangle',i*.08)}};
+function load(){const c=C[ch];scene=new T.Scene();scene.background=new T.Color(c.sky);scene.fog=new T.Fog(c.sky,25,70);
+ scene.add(new T.HemisphereLight(0xffffff,0x665544,c.night?.45:.75));const s=new T.DirectionalLight(c.night?0x99aaff:0xffe2b0,c.night?.5:.8);s.position.set(8,14,9);s.castShadow=true;Object.assign(s.shadow.camera,{left:-20,right:20,top:20,bottom:-20});s.shadow.mapSize.set(1024,1024);scene.add(s);
+ if(c.night)for(const x of[-4,4]){const l=new T.PointLight(0xff8844,1.2,14);l.position.set(x,3,-3);scene.add(l)}
+ mesh(new T.PlaneGeometry(200,200),c.ground).rotation.x=-Math.PI/2;c.build();
+ hero=new T.Group();const me=man({robe:0xa3312a,trim:0x222222,skin:0x8fb3b0,beard:0xc0361c,big:1});hero.add(me);riding=!!c.ride;if(riding){hero.add(horse(0x6b2f1c));me.position.y=.95}hero.position.set(0,0,6);hero.rotation.y=Math.PI;scene.add(hero);
+ npcs=c.npcs.map(([n,k,x,z])=>{const m=man(P[k]);m.position.set(x,0,z);scene.add(m);const cv=document.createElement('canvas');cv.width=256;cv.height=64;const q=cv.getContext('2d');q.font='bold 36px serif';q.textAlign='center';q.lineWidth=7;q.strokeStyle='#1d2b36';q.fillStyle='#efe6d2';q.strokeText(n,128,44);q.fillText(n,128,44);const sp=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(cv),depthTest:false}));sp.scale.set(2.4,.6,1);sp.position.y=3.3;m.add(sp);const r=mesh(new T.TorusGeometry(.35,.07,8,24),0xffc94a,0,3.9,0,m);r.material.emissive.set(0x996600);m.userData.r=r;return m});
+ leaves=[];for(let i=0;i<60;i++){const l=box(.12,.02,.09,c.night?0xbbaa77:0xe08a2a,R()*24-12,R()*8,R()*20-12);l.castShadow=false;leaves.push(l)}
+ step=0;dest=null;tempo=0;goal()}
+function goal(){const s=C[ch].steps[step];$('goal').textContent=C[ch].name+(s&&s.at!=null?'｜去见'+C[ch].npcs[s.at][0]:'')+'｜义气 '+yi;npcs.forEach((m,i)=>m.userData.r.visible=!!s&&s.at===i)}
+let queue=[],after;
+const hush=()=>window.speechSynthesis&&speechSynthesis.cancel();
+function say(lines,done){talking=true;dest=null;queue=lines.slice();after=done;$('box').style.display='block';next()}
+function next(){$('opts').innerHTML='';let l=queue.shift();while(l&&l[0]=='!'){fx[l.slice(1)]();l=queue.shift()}
+ if(!l){const f=after;after=null;f&&f();return}
+ const[w,t]=l.split('|');$('who').textContent=w;$('txt').textContent=t;tone(520,.08,.05);hush();
+ if(window.speechSynthesis&&speak&&!mute){const u=new SpeechSynthesisUtterance(t);u.lang='zh-CN';u.pitch=w=='秦老夫人'?1.3:w=='旁白'?1:.75;speechSynthesis.speak(u)}}
+$('box').onclick=()=>{if(after&&!$('opts').children.length)next()};
+function run(){const s=C[ch].steps[step];say(s.l,()=>{if(!s.q)return finish();after=null;$('who').textContent='抉择';$('txt').textContent=s.q;
+ s.o.slice().sort(()=>R()-.5).forEach(([t,v,r])=>{const b=document.createElement('button');b.textContent=t;b.onclick=e=>{e.stopPropagation();yi+=v;tone(v?880:220,.5,.15);say([r],finish)};$('opts').appendChild(b)})})}
+function finish(){tempo=0;step++;$('box').style.display='none';talking=false;goal();const s=C[ch].steps[step];
+ if(s){if(s.at==null)run();return}talking=true;ch++;
+ if(ch<C.length)card(C[ch].name,C[ch].intro,'继续');else card(yi>=5?'义薄云天':yi>=3?'豪气干云':'江湖新交',`拜寿礼成。义气 ${yi} / 5\n原著此回写到叔宝受杖为止，相会与拜寿为改编。`,'再走一遭')}
+function card(h,p,b){$('card').style.display='flex';$('card').querySelector('h1').textContent=h;$('cp').textContent=p;$('start').textContent=b}
+$('start').onclick=()=>{if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)();music()}catch(e){}}if(ch>=C.length){ch=0;yi=0}$('card').style.display='none';load();talking=false;fx.gong()};
+$('snd').onclick=e=>{mute=!mute;e.target.textContent=mute?'声音关':'声音开';if(mute)hush()};
+$('voice').onclick=e=>{speak=!speak;e.target.textContent=speak?'配音开':'配音关';if(!speak)hush()};
+const target=()=>{const s=C[ch]&&C[ch].steps[step];return s&&s.at!=null?npcs[s.at]:null};
+$('go').onclick=()=>{const t=target();if(t&&!talking)dest=t.position.clone()};
+const ray=new T.Raycaster(),floor=new T.Plane(new T.Vector3(0,1,0),0);
+ren.domElement.onpointerdown=e=>{if(talking)return;ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},cam);const hit=npcs.find(m=>ray.intersectObject(m,true).length),p=new T.Vector3();if(hit)dest=hit.position.clone();else if(ray.ray.intersectPlane(floor,p))dest=p};
+const keys={};onkeydown=e=>keys[e.key]=1;onkeyup=e=>keys[e.key]=0;
+let last=0,hoof=0;
+function loop(t){requestAnimationFrame(loop);const dt=Math.min((t-last)/1000,.05);last=t;
+ if(!talking){const v=new T.Vector3((keys.ArrowRight||keys.d||0)-(keys.ArrowLeft||keys.a||0),0,(keys.ArrowDown||keys.s||0)-(keys.ArrowUp||keys.w||0));
+  if(v.lengthSq())dest=null;else if(dest){v.subVectors(dest,hero.position).setY(0);if(v.length()<.2){dest=null;v.set(0,0,0)}}
+  if(v.lengthSq()){v.normalize();hero.position.addScaledVector(v,dt*(riding?7:4.5));hero.position.x=Math.max(-12,Math.min(12,hero.position.x));hero.position.z=Math.max(-12,Math.min(10,hero.position.z));hero.rotation.y=Math.atan2(v.x,v.z);hero.position.y=Math.abs(Math.sin(t/90))*.1;if((hoof+=dt)>(riding?.22:.34)){hoof=0;noise(.07,riding?.5:.2,riding?900:400)}}
+  const n=target();if(n&&Math.hypot(hero.position.x-n.position.x,hero.position.z-n.position.z)<2.2){n.lookAt(hero.position.x,0,hero.position.z);run()}}
+ npcs.forEach(m=>{m.userData.r.rotation.y=t/400;m.userData.r.position.y=3.9+Math.sin(t/250)*.12});
+ leaves.forEach((l,i)=>{l.position.y-=dt*.7;l.position.x+=Math.sin(t/700+i)*dt;l.rotation.x+=dt*2;if(l.position.y<0)l.position.y=8});
+ const far=cam.aspect<1?1.5:1,h=hero.position;cam.position.lerp(new T.Vector3(h.x*.7,6.5*far,h.z+10*far),.06);cam.lookAt(h.x*.7,1.5,h.z-3);
+ if(shake>.01){cam.position.x+=(R()-.5)*shake;cam.position.y+=(R()-.5)*shake;shake*=.92}
+ ren.render(scene,cam)}
+load();requestAnimationFrame(loop);
+</script></body></html>
